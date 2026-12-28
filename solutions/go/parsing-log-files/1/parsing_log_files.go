@@ -1,23 +1,27 @@
 package parsinglogfiles
-import (
-	"regexp"
-	"strings"
+
+import "regexp"
+
+var (
+	logPrefixRe = regexp.MustCompile(`^\[(?:TRC|DBG|INF|WRN|ERR|FTL)\]`)
+	splitRe     = regexp.MustCompile(`<[~*=-]*>`)
+	passwordRe  = regexp.MustCompile(`(?i)^(?:[^"]*"[^"]*")*[^"]*"[^"]*password[^"]*"`)
+	endOfLineRe = regexp.MustCompile(`end-of-line\d+`)
+	userRe      = regexp.MustCompile(`\bUser\s+(\S+)`)
 )
+
 func IsValidLine(text string) bool {
-	re := regexp.MustCompile(`^\[(TRC|DBG|INF|WRN|ERR|FTL)\]`)
-	return re.MatchString(text)
+	return logPrefixRe.MatchString(text)
 }
 
 func SplitLogLine(text string) []string {
-	re := regexp.MustCompile(`<[*~=-]*>`)
-	return re.Split(text, -1)
+	return splitRe.Split(text, -1)
 }
 
 func CountQuotedPasswords(lines []string) int {
-	re := regexp.MustCompile(`"[^"]*password[^"]*"`)
 	count := 0
 	for _, line := range lines {
-		if re.MatchString(strings.ToLower(line)) {
+		if passwordRe.MatchString(line) {
 			count++
 		}
 	}
@@ -25,20 +29,17 @@ func CountQuotedPasswords(lines []string) int {
 }
 
 func RemoveEndOfLineText(text string) string {
-	re := regexp.MustCompile(`end-of-line\d+`)
-	return re.ReplaceAllString(text, "")
+	return endOfLineRe.ReplaceAllString(text, "")
 }
 
 func TagWithUserName(lines []string) []string {
-	re := regexp.MustCompile(`User\s+([A-Za-z0-9]+)`)
-	var res []string
-	for _, line := range lines {
-		match := re.FindStringSubmatch(line)
-		if len(match) > 1 {
-			res = append(res, "[USR] "+match[1]+" "+line)
+	result := make([]string, len(lines))
+	for i, line := range lines {
+		if matches := userRe.FindStringSubmatch(line); len(matches) > 1 {
+			result[i] = "[USR] " + matches[1] + " " + line
 		} else {
-			res = append(res, line)
+			result[i] = line
 		}
 	}
-	return res
+	return result
 }
